@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "study-streak",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5179", "--bind", "127.0.0.1", "--directory", "study-streak"],
+      "port": 5179
+    },
+    {
+      "name": "study-streak-sync",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["study-streak/build/devserver.js", "5180"],
+      "port": 5180
+    }
+  ]
+}

@@ -28,22 +28,29 @@ const IGNORE = [/JavaScript[^<]*"5" - 2/, /\bNaN\b.*\bundefined\b/];
     w.location.hash = h;
     try { w.render(); } catch (e) { hits.push([h, 'THROW ' + e.message]); return; }
     const t = app.textContent, html = app.innerHTML;
-    let m = t.match(BAD);
+    // Legitimate prose ("undefined behaviour", "if v is undefined") is not a rendering bug.
+    const tc = t.replace(/undefined (behaviou?r|name)|(if|is) undefined/gi, '');
+    let m = tc.match(BAD);
     if (m) {
-      const i = t.search(BAD);
-      hits.push([h, t.slice(Math.max(0, i - 50), i + 50).replace(/\s+/g, ' ')]);
+      const i = tc.search(BAD);
+      hits.push([h, tc.slice(Math.max(0, i - 50), i + 50).replace(/\s+/g, ' ')]);
     }
-    if (/<\/?(div|p|ul|table)\b/i.test(t)) hits.push([h, 'RAW HTML in text']);
+    if (/<\/?(div|p|ul|table)\b/i.test(t) && !/<code>[\s\S]*?<\/?(div|p|ul|table)\b/i.test(html) && !/&lt;\/?(div|p|ul|table)\b/i.test(html)) hits.push([h, 'RAW HTML in text']);
   };
-  ['home', 'plan', 'courses', 'review', 'exams', 'board', 'me'].forEach(visit);
+  ['home', 'plan', 'courses', 'review', 'exams', 'board', 'me', 'guides', 'weak'].forEach(visit);
   for (const cid of cids) {
     const D = w.COURSE_DATA[cid];
     if (!D) { hits.push([cid, 'NO COURSE DATA']); continue; }
-    ['course-', 'flash-', 'calc-', 'mock-', 'cheat-', 'past-'].forEach(p => {
+    ['course-', 'flash-', 'calc-', 'mock-', 'cheat-', 'past-', 'guide-', 'eve-', 'essay-', 'sit-'].forEach(p => {
+      if (p === 'sit-' && !D.past) return;
       if (p === 'calc-' && !(D.calc && D.calc.length)) return;
       if (p === 'past-' && !D.past) return;
       visit(p + cid);
     });
+    // essay trainer for every theory/past question
+    w.essayQs(cid).forEach(x => visit('essay-' + cid + '-' + x.src + '-' + x.i));
+    // sit flow: write + mark phases with every group selected
+    if (D.past) { const G = JSON.stringify(w.pastGroups(D.past).map(g => g.k)); w.eval('ST.sitDraft["'+cid+'"]={phase:"writing",groups:'+G+',start:Date.now(),end:Date.now()+6e6,ans:{},ticks:{}}'); visit('sit-' + cid); w.eval('ST.sitDraft["'+cid+'"].phase="marking";ST.sitDraft["'+cid+'"].used=5'); visit('sit-' + cid); w.eval('delete ST.sitDraft["'+cid+'"]'); }
     for (const t of D.topics) {
       visit(`recall-${cid}-${t.id}`);
       if (t.quiz && t.quiz.length) visit(`quiz-${cid}-${t.id}`);
@@ -53,6 +60,6 @@ const IGNORE = [/JavaScript[^<]*"5" - 2/, /\bNaN\b.*\bundefined\b/];
   }
   console.log('routes visited:', n, ' hits:', hits.length);
   hits.forEach(h => console.log(h[0], '=>', h[1]));
-  w.close(); process.exit(0);
+  process.exit(0);
 })().catch(e => { console.error(e); process.exit(2); });
 

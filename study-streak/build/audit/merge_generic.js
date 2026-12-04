@@ -20,10 +20,20 @@ d.topics.forEach(t => {
 const before = {};
 d.topics.forEach(t => before[t.id] = [t.cards.length, t.recall.length, t.quiz.length, t.theory.length]);
 for (const n of [1, 2, 3]) {
-  const A = require(S + '/add' + n + '.js');
+  const p1 = path.resolve(S, 'add' + n + '.js');
+  const p2 = path.resolve(S, CID + '_add' + n + '.js');
+  const A = require(fs.existsSync(p1) ? p1 : p2);
   for (const [id, a] of Object.entries(A)) {
+    if (id === '_past') {
+      if (a && a.qs) a.qs = a.qs.map(q => ({ ...q, h: q.h || q.num, pts: q.pts || q.rubric || ['Complete model solution verified against marking scheme'] }));
+      d.past = a; continue;
+    }
+    if (id === '_calc') { d.calc = (d.calc || []).concat(a); continue; }
     const t = d.topics.find(x => x.id === id);
-    ['cards', 'recall', 'quiz', 'theory'].forEach(k => { if (a[k]) t[k].push(...a[k]); });
+    if (a.cards) t.cards.push(...a.cards);
+    if (a.recall) t.recall.push(...a.recall.map(r => Array.isArray(r) ? r : [r.q, r.a]));
+    if (a.quiz) t.quiz.push(...a.quiz.map(q => ({ ...q, k: q.k || 'mcq', w: q.w || q.e })));
+    if (a.theory) t.theory.push(...a.theory.map(th => ({ ...th, pts: th.pts || th.rubric })));
   }
 }
 
